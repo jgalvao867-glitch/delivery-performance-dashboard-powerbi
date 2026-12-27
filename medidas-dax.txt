@@ -1,0 +1,55 @@
+-- Tabela calendário (Nova tabela)
+Calendario =
+ADDCOLUMNS (
+    CALENDAR ( DATE ( 2026, 1, 1 ), DATE ( 2026, 12, 31 ) ),
+    "Ano", YEAR ( [Date] ),
+    "Mes", MONTH ( [Date] ),
+    "MesNome", FORMAT ( [Date], "mmm", "pt-BR" ),
+    "AnoMes", FORMAT ( [Date], "yyyy-mm" ),
+    "DiaSemana", WEEKDAY ( [Date], 2 ),
+    "FimDeSemana", IF ( WEEKDAY ( [Date], 2 ) >= 6, "Fim de semana", "Dia útil" )
+)
+
+-- Relacionamento: Calendario[Date] -> delivery_orders_2026[order_date]
+
+-- Medidas
+Pedidos Entregues =
+CALCULATE ( COUNTROWS ( delivery_orders_2026 ), delivery_orders_2026[status] = "Entregue" )
+
+Pedidos Cancelados =
+CALCULATE ( COUNTROWS ( delivery_orders_2026 ), delivery_orders_2026[status] = "Cancelado" )
+
+Taxa de Cancelamento =
+DIVIDE ( [Pedidos Cancelados], COUNTROWS ( delivery_orders_2026 ) )
+
+Receita =
+CALCULATE ( SUM ( delivery_orders_2026[total_value] ), delivery_orders_2026[status] = "Entregue" )
+
+Ticket Medio =
+DIVIDE ( [Receita], [Pedidos Entregues] )
+
+Tempo Medio de Entrega =
+CALCULATE ( AVERAGE ( delivery_orders_2026[delivery_minutes] ), delivery_orders_2026[status] = "Entregue" )
+
+Entregas Acima de 45min % =
+DIVIDE (
+    CALCULATE ( COUNTROWS ( delivery_orders_2026 ),
+        delivery_orders_2026[status] = "Entregue",
+        delivery_orders_2026[delivery_minutes] > 45 ),
+    [Pedidos Entregues]
+)
+
+Avaliacao Media =
+CALCULATE ( AVERAGE ( delivery_orders_2026[rating] ), delivery_orders_2026[status] = "Entregue" )
+
+Desconto Medio % =
+DIVIDE (
+    CALCULATE ( SUM ( delivery_orders_2026[discount] ), delivery_orders_2026[status] = "Entregue" ),
+    CALCULATE ( SUM ( delivery_orders_2026[gross_value] ), delivery_orders_2026[status] = "Entregue" )
+)
+
+Receita Mes Anterior =
+CALCULATE ( [Receita], DATEADD ( Calendario[Date], -1, MONTH ) )
+
+Receita MoM % =
+DIVIDE ( [Receita] - [Receita Mes Anterior], [Receita Mes Anterior] )
